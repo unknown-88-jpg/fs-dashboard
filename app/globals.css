@@ -250,3 +250,36 @@ td.alert-top { text-align: left; white-space: normal; min-width: 260px; }
 .seg button:disabled:hover { background: transparent; }
 .link-btn { font: inherit; font-size: 13px; margin-left: 10px; padding: 0; border: 0; background: none; color: var(--muted-foreground); text-decoration: underline; cursor: pointer; }
 .link-btn:hover { color: var(--foreground); }
+
+/* Navigasi antar bagian */
+.section-nav { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; }
+.section-nav a {
+  font-size: 13px; font-weight: 500; text-decoration: none; padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--border); color: var(--muted-foreground); background: var(--background);
+}
+.section-nav a:hover { background: var(--accent); color: var(--accent-foreground); }
+.section-nav a[data-on="true"] { background: var(--primary); color: var(--primary-foreground); border-color: transparent; }
+.nav-fab { position: fixed; right: 20px; bottom: 20px; z-index: 30; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.nav-fab-btn {
+  font: inherit; font-size: 13px; font-weight: 600; height: 40px; padding: 0 16px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--primary); color: var(--primary-foreground); box-shadow: 0 4px 14px rgb(0 0 0 / .18);
+}
+.nav-panel {
+  min-width: 220px; max-height: 60vh; overflow-y: auto; padding: 6px; border-radius: var(--radius);
+  background: var(--card); border: 1px solid var(--border); box-shadow: 0 8px 24px rgb(0 0 0 / .18);
+}
+.nav-panel button {
+  display: block; width: 100%; text-align: left; font: inherit; font-size: 14px; padding: 7px 10px; border: 0; cursor: pointer;
+  border-radius: calc(var(--radius) - 3px); background: transparent; color: var(--foreground);
+}
+.nav-panel button:hover { background: var(--accent); }
+.nav-panel button[data-on="true"] { background: var(--accent); font-weight: 600; }
+.nav-panel .nav-top { margin-top: 4px; border-top: 1px solid var(--border); border-radius: 0 0 calc(var(--radius) - 3px) calc(var(--radius) - 3px); color: var(--muted-foreground); }
+@media (max-width: 560px) { .section-nav { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; } .section-nav a { white-space: nowrap; } }
+
+/* Layar sempit: kolom grid tidak boleh dilebarkan isi tabel; kontrol filter bisa digeser */
+.grid > * { min-width: 0; }
+.filter-row .field { min-width: 0; max-width: 100%; }
+.filter-bar .seg { max-width: 100%; overflow-x: auto; }
+.filter-bar .seg button { white-space: nowrap; }
+@media (max-width: 560px) { .g-2 { grid-template-columns: minmax(0, 1fr); } }

@@ -12,7 +12,17 @@ import { FilterBar, RangeProvider, useRange } from "@/components/RangeContext";
 import { RangeKpis } from "@/components/Kpis";
 import { RangeCharts, RangeTables } from "@/components/RangeAnalysis";
 import { Section } from "@/components/Ui";
+import { SectionNav, type NavItem } from "@/components/SectionNav";
 import { pct, rp, rpShort } from "@/lib/format";
+
+const NAV: NavItem[] = [
+  { id: "peringatan", label: "Peringatan" },
+  { id: "gabungan", label: "Ringkasan gabungan" },
+  { id: "kinerja", label: "Kinerja" },
+  { id: "perbandingan", label: "Perbandingan entitas" },
+  { id: "ic", label: "Antar entitas (IC)" },
+  { id: "entitas", label: "Per entitas" },
+];
 
 export interface HomeEntity {
   slug: string;
@@ -72,8 +82,9 @@ function Inner({ entities, errors, prepared }: { entities: HomeEntity[]; errors:
   return (
     <>
       <FilterBar note="Entitas yang mulai setelah tanggal awal dihitung sejak tanggal mulainya." />
+      <SectionNav items={NAV} />
 
-      <Section title="Peringatan dini" hint="Ringkasan pengecekan otomatis tiap entitas pada rentang terpilih">
+      <Section id="peringatan" title="Peringatan dini" hint="Ringkasan pengecekan otomatis tiap entitas pada rentang terpilih">
         <div className="card scroll">
           <table>
             <thead>
@@ -105,18 +116,18 @@ function Inner({ entities, errors, prepared }: { entities: HomeEntity[]; errors:
         </div>
       </Section>
 
-      <Section title="Ringkasan gabungan" hint={`Penjumlahan sederhana ${entities.length} entitas, tanpa eliminasi antar entitas`}>
+      <Section id="gabungan" title="Ringkasan gabungan" hint={`Penjumlahan sederhana ${entities.length} entitas, tanpa eliminasi antar entitas`}>
         <RangeKpis view={group} />
       </Section>
 
-      <Section title="Kinerja gabungan per interval" hint="Mengikuti tanggal dan interval di atas">
+      <Section id="kinerja" title="Kinerja gabungan per interval" hint="Mengikuti tanggal dan interval di atas">
         <RangeCharts buckets={group.buckets} />
         <div style={{ marginTop: 16 }}>
           <RangeTables buckets={group.buckets} tot={group.tot} />
         </div>
       </Section>
 
-      <Section title="Perbandingan entitas" hint="Pada rentang terpilih; saldo adalah posisi di tanggal akhir">
+      <Section id="perbandingan" title="Perbandingan entitas" hint="Pada rentang terpilih; saldo adalah posisi di tanggal akhir">
         <div className="card scroll">
           <table>
             <thead>
@@ -167,7 +178,7 @@ function Inner({ entities, errors, prepared }: { entities: HomeEntity[]; errors:
         </div>
       </Section>
 
-      <Section title="Posisi antar entitas (IC)" hint="Saldo di tanggal akhir; pendapatan dan beban IC dalam rentang">
+      <Section id="ic" title="Posisi antar entitas (IC)" hint="Saldo di tanggal akhir; pendapatan dan beban IC dalam rentang">
         <div className="card scroll">
           <table>
             <thead>
@@ -215,7 +226,7 @@ function Inner({ entities, errors, prepared }: { entities: HomeEntity[]; errors:
         </div>
       </Section>
 
-      <Section title="Per entitas" hint="Klik untuk membuka detail">
+      <Section id="entitas" title="Per entitas" hint="Klik untuk membuka detail">
         <div className="grid g-2">
           {errors.map((x) => (
             <div className="err" key={x.slug}>

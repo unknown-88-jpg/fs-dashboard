@@ -83,6 +83,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ compan
       {isTb ? <CompanyDashboard ledger={m.ledger!} controls={m.controls} /> : <LegacyStatements m={m} />}
 
       <Section
+        id="pengecekan"
         title="Pengecekan data"
         hint={isTb ? "Dihitung dari TB dan Entry Jurnal, berlaku untuk seluruh periode" : "Dibaca dari kolom control & status di spreadsheet"}
       >
