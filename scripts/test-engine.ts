@@ -2,7 +2,7 @@
 // Jalankan: npx tsx scripts/test-engine.ts
 import { writeFileSync } from "node:fs";
 import { buildModelFromTB } from "../lib/tb";
-import { computeView, prepare, toInt, toMs, type Interval } from "../lib/engine";
+import { autoInterval, computeView, fmtRange, prepare, toInt, toMs, type Interval } from "../lib/engine";
 import type { Cell } from "../lib/parse";
 
 // ---------- data sintetis ----------
@@ -230,6 +230,30 @@ const P = prepare(L);
   checks++;
   if (!full.revConc.top.length || !/Alfa|Beta|Gamma|Delta/.test(full.revConc.top[0].name)) { fails++; console.log("  GAGAL konsentrasi pelanggan", full.revConc.top[0]); }
   void toInt; void toMs;
+}
+
+// 3) label kolom dan pengelompokan otomatis
+{
+  const lab = (f: number, t: number, iv: Interval) => computeView(P, f, t, iv).buckets.map((b) => b.label);
+  const is = (name: string, ok: boolean) => {
+    checks++;
+    if (!ok) { fails++; console.log(`  GAGAL ${name}`); }
+  };
+  is("[label] bulan terpotong diberi tanggal", lab(20261025, 20261031, "month")[0] === "Okt-26 (25–31 Okt)");
+  is("[label] kuartal terpotong diberi tanggal", lab(20261025, 20261031, "quarter")[0] === "Q4 2026 (25–31 Okt)");
+  is("[label] bulan penuh tanpa keterangan tambahan", lab(20261001, 20261031, "month")[0] === "Okt-26");
+  is("[label] bulan terpotong lintas bulan", lab(20260915, 20261105, "month").join("|") === "Sep-26 (15–30 Sep)|Okt-26|Nov-26 (1–5 Nov)");
+  is("[label] mingguan memakai tanggal sebenarnya", lab(20261025, 20261031, "week").join("|") === "25 Okt|26 Okt – 31 Okt");
+  is("[rentang] satu bulan", fmtRange(toMs(20261025), toMs(20261031)) === "25–31 Okt 2026");
+  is("[rentang] lintas bulan", fmtRange(toMs(20261025), toMs(20261103)) === "25 Okt – 3 Nov 2026");
+  is("[rentang] lintas tahun", fmtRange(toMs(20261225), toMs(20270103)) === "25 Des 2026 – 3 Jan 2027");
+  is("[rentang] satu hari", fmtRange(toMs(20261012), toMs(20261012)) === "12 Okt 2026");
+  is("[otomatis] 7 hari per hari", autoInterval(7) === "day");
+  is("[otomatis] 14 hari per hari", autoInterval(14) === "day");
+  is("[otomatis] 30 hari per minggu", autoInterval(30) === "week");
+  is("[otomatis] 91 hari per bulan", autoInterval(91) === "month");
+  is("[otomatis] 122 hari per bulan", autoInterval(122) === "month");
+  is("[otomatis] 400 hari per kuartal", autoInterval(400) === "quarter");
 }
 
 console.log(`${checks - fails}/${checks} pemeriksaan lolos`);

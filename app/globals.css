@@ -241,3 +241,12 @@ td.alert-top { text-align: left; white-space: normal; min-width: 260px; }
 }
 .filter-note { margin-top: 6px; }
 @media (max-width: 820px) { .filter-bar { top: 53px; margin: 0 -16px 8px; padding: 10px 16px; } }
+
+/* Filter: baris kontrol, ringkasan aktif, tombol nonaktif */
+.filter-row { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: flex-end; }
+.filter-bar .filter-note { font-size: 13px; color: var(--foreground); }
+.filter-bar .filter-note .muted { margin-top: 2px; }
+.seg button:disabled { opacity: .4; cursor: not-allowed; background: transparent; color: var(--muted-foreground); }
+.seg button:disabled:hover { background: transparent; }
+.link-btn { font: inherit; font-size: 13px; margin-left: 10px; padding: 0; border: 0; background: none; color: var(--muted-foreground); text-decoration: underline; cursor: pointer; }
+.link-btn:hover { color: var(--foreground); }

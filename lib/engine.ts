@@ -54,6 +54,32 @@ export function bucketLabel(lo: number, hi: number, iv: Interval): string {
 }
 export const daysIn = (lo: number, hi: number) => Math.round((hi - lo) / DAY) + 1;
 
+/** Pengelompokan otomatis menurut panjang rentang (hari): ≤14 per hari, ≤62 per minggu, ≤366 per bulan, selebihnya per kuartal. */
+export const autoInterval = (spanDays: number): Interval =>
+  spanDays <= 14 ? "day" : spanDays <= 62 ? "week" : spanDays <= 366 ? "month" : "quarter";
+
+/** "25–31 Okt 2026", "25 Okt – 3 Nov 2026", atau lengkap bila beda tahun. */
+export function fmtRange(lo: number, hi: number): string {
+  const a = new Date(lo);
+  const b = new Date(hi);
+  const d = (x: Date) => x.getUTCDate();
+  const m = (x: Date) => MON[x.getUTCMonth()];
+  const y = (x: Date) => x.getUTCFullYear();
+  if (lo === hi) return `${d(a)} ${m(a)} ${y(a)}`;
+  if (y(a) !== y(b)) return `${d(a)} ${m(a)} ${y(a)} – ${d(b)} ${m(b)} ${y(b)}`;
+  if (a.getUTCMonth() !== b.getUTCMonth()) return `${d(a)} ${m(a)} – ${d(b)} ${m(b)} ${y(a)}`;
+  return `${d(a)}–${d(b)} ${m(a)} ${y(a)}`;
+}
+/** Versi pendek tanpa tahun untuk label kolom: "25–31 Okt". */
+function fmtShort(lo: number, hi: number): string {
+  const a = new Date(lo);
+  const b = new Date(hi);
+  const m = (x: Date) => MON[x.getUTCMonth()];
+  if (lo === hi) return `${a.getUTCDate()} ${m(a)}`;
+  if (a.getUTCMonth() !== b.getUTCMonth()) return `${a.getUTCDate()} ${m(a)} – ${b.getUTCDate()} ${m(b)}`;
+  return `${a.getUTCDate()}–${b.getUTCDate()} ${m(a)}`;
+}
+
 // ---------- persiapan (sekali per entitas) ----------
 interface AF {
   rep: "N" | "L";
@@ -411,7 +437,12 @@ export function computeView(P: Prepared, fromInt: number, toInt_: number, iv: In
       const runway = snap.cash <= 0 ? 0 : burn !== null ? snap.cash / burn : null;
 
       buckets.push({
-        label: bucketLabel(lo, hi, iv), lo, hi, days,
+        // bulan/kuartal yang terpotong rentang diberi tanggal sebenarnya, supaya tidak terkesan satu periode penuh
+        label:
+          (iv === "month" || iv === "quarter") && (lo > s || hi < nextStart(s, iv) - DAY)
+            ? `${bucketLabel(lo, hi, iv)} (${fmtShort(lo, hi)})`
+            : bucketLabel(lo, hi, iv),
+        lo, hi, days,
         revenueGross: F.revGross, returns: F.ret, revenue, cogs: F.cogs, grossProfit, opex: F.opex, operatingProfit,
         otherNet: F.other, tax: F.tax, netProfit,
         ebitda: operatingProfit + F.dep, dep: F.dep, interest: F.int, payroll: F.pay, icRev: F.icRev, icCost: F.icCost,
