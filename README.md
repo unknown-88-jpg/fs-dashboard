@@ -41,8 +41,16 @@ Setelah mengubah env, **Redeploy** supaya terbaca.
 
 ## Filter tanggal dan interval (berlaku untuk seluruh halaman)
 
-Di bagian atas halaman Ringkasan dan tiap entitas ada filter **Dari, Sampai, dan Interval** (harian, mingguan, bulanan, kuartal),
-plus tombol cepat (7 hari, 30 hari, bulan terakhir, kuartal terakhir, semua). **Semua bagian di bawahnya mengikuti filter ini**:
+Di bagian atas halaman Ringkasan dan tiap entitas ada filter yang menempel saat di-scroll:
+
+- **Periode**: tombol 7 hari, 30 hari, Bulan terakhir, Kuartal terakhir, Semua, atau **Kustom** (memunculkan tanggal Dari dan Sampai).
+  Periode menentukan tanggal yang dihitung, jadi semua angka ikut berubah.
+- **Kelompokkan per**: Otomatis (bawaan), Hari, Minggu, Bulan, Kuartal. Ini hanya mengubah jumlah kolom/baris di grafik dan tabel, bukan total.
+  Otomatis memilih per hari (≤14 hari), per minggu (≤62 hari), per bulan (≤1 tahun), atau per kuartal. Pilihan yang lebih kasar dari
+  rentang dinonaktifkan. Kolom bulan/kuartal yang terpotong rentang diberi tanggal sebenarnya, mis. "Okt-26 (25–31 Okt)".
+- Di bawahnya ada ringkasan aktif (tanggal, jumlah hari, pengelompokan) dan tombol **Atur ulang**.
+
+**Semua bagian di bawahnya mengikuti filter ini**:
 peringatan dini, KPI, grafik dan tabel per interval, komposisi pendapatan dan beban, struktur biaya, konsentrasi, laba rugi,
 neraca, arus kas, transaksi terbesar, pajak, pihak berelasi, dan matriks analisa. Di Ringkasan, filter yang sama menggerakkan
 total gabungan, perbandingan entitas, posisi IC, dan peringatan per entitas.
