@@ -32,9 +32,9 @@ export function Delta({ now, prev, invert = false }: { now: number; prev: number
   );
 }
 
-export function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+export function Section({ title, hint, id, children }: { title: string; hint?: string; id?: string; children: ReactNode }) {
   return (
-    <section className="section">
+    <section className="section" id={id}>
       <div className="section-head">
         <h2>{title}</h2>
         {hint ? <span className="muted small">{hint}</span> : null}

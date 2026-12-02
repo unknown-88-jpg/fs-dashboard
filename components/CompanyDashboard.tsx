@@ -13,7 +13,24 @@ import { Matrix } from "@/components/Matrix";
 import { BsTable, Concentration, CostStructure, LargestTx, PlTable, RelatedPanel, TaxPanel } from "@/components/Panels";
 import { CashflowChart, HBar } from "@/components/Charts";
 import { Section } from "@/components/Ui";
+import { SectionNav, type NavItem } from "@/components/SectionNav";
 import { rpShort } from "@/lib/format";
+
+const NAV: NavItem[] = [
+  { id: "peringatan", label: "Peringatan" },
+  { id: "ringkasan", label: "Ringkasan" },
+  { id: "kinerja", label: "Kinerja" },
+  { id: "komposisi", label: "Komposisi" },
+  { id: "biaya", label: "Biaya & konsentrasi" },
+  { id: "labarugi", label: "Laba rugi" },
+  { id: "neraca", label: "Neraca" },
+  { id: "aruskas", label: "Arus kas" },
+  { id: "transaksi", label: "Transaksi" },
+  { id: "pajak", label: "Pajak" },
+  { id: "berelasi", label: "Berelasi & IC" },
+  { id: "matriks", label: "Matriks" },
+  { id: "pengecekan", label: "Pengecekan data" },
+];
 
 interface Props {
   ledger: Ledger;
@@ -42,16 +59,17 @@ function Inner({ ledger, controls, P }: Props & { P: ReturnType<typeof prepare> 
   return (
     <>
       <FilterBar />
+      <SectionNav items={NAV} />
 
-      <Section title="Peringatan dini" hint="Pengecekan otomatis atas data dan kinerja pada rentang yang dipilih">
+      <Section id="peringatan" title="Peringatan dini" hint="Pengecekan otomatis atas data dan kinerja pada rentang yang dipilih">
         <AlertList alerts={alerts} />
       </Section>
 
-      <Section title="Ringkasan rentang">
+      <Section id="ringkasan" title="Ringkasan rentang">
         <RangeKpis view={view} />
       </Section>
 
-      <Section title="Kinerja per interval" hint="Mengikuti tanggal dan interval di atas">
+      <Section id="kinerja" title="Kinerja per interval" hint="Mengikuti tanggal dan interval di atas">
         <RangeCharts buckets={view.buckets} />
         <div style={{ marginTop: 16 }}>
           <RangeTables buckets={view.buckets} tot={view.tot} />
@@ -59,7 +77,7 @@ function Inner({ ledger, controls, P }: Props & { P: ReturnType<typeof prepare> 
       </Section>
 
       <div className="grid g-2">
-        <Section title="Komposisi pendapatan" hint="Rentang terpilih">
+        <Section id="komposisi" title="Komposisi pendapatan" hint="Rentang terpilih">
           <div className="card">
             <HBar
               color="var(--chart-1)"
@@ -84,22 +102,23 @@ function Inner({ ledger, controls, P }: Props & { P: ReturnType<typeof prepare> 
         </Section>
       </div>
 
-      <Section title="Struktur biaya dan konsentrasi" hint="Porsi tiap pos biaya, dan ketergantungan pada sumber pendapatan atau biaya terbesar">
+      <Section id="biaya" title="Struktur biaya dan konsentrasi" hint="Porsi tiap pos biaya, dan ketergantungan pada sumber pendapatan atau biaya terbesar">
         <CostStructure view={view} />
         <div style={{ marginTop: 16 }}>
           <Concentration view={view} />
         </div>
       </Section>
 
-      <Section title="Laba rugi ringkas" hint="Per interval">
+      <Section id="labarugi" title="Laba rugi ringkas" hint="Per interval">
         <PlTable view={view} />
       </Section>
 
       <div className="grid g-2">
-        <Section title="Neraca ringkas" hint="Saldo akhir tiap interval">
+        <Section id="neraca" title="Neraca ringkas" hint="Saldo akhir tiap interval">
           <BsTable view={view} />
         </Section>
         <Section
+          id="aruskas"
           title="Arus kas"
           hint={`Kas awal ${rpShort(view.startSnap.cash)} → akhir ${rpShort(view.endSnap.cash)}`}
         >
@@ -111,18 +130,18 @@ function Inner({ ledger, controls, P }: Props & { P: ReturnType<typeof prepare> 
         </Section>
       </div>
 
-      <Section title="Transaksi terbesar" hint={`${view.journal.count} baris Entry Jurnal pada rentang`}>
+      <Section id="transaksi" title="Transaksi terbesar" hint={`${view.journal.count} baris Entry Jurnal pada rentang`}>
         <LargestTx view={view} />
       </Section>
 
-      <Section title="Pajak" hint="Posisi PPN dan PPh, jatuh tempo, dan batas omzet">
+      <Section id="pajak" title="Pajak" hint="Posisi PPN dan PPh, jatuh tempo, dan batas omzet">
         <TaxPanel view={view} startInt={ledger.start} />
       </Section>
-      <Section title="Pihak berelasi dan antar perusahaan" hint="Saldo dan transaksi dengan entitas grup, pemegang saham">
+      <Section id="berelasi" title="Pihak berelasi dan antar perusahaan" hint="Saldo dan transaksi dengan entitas grup, pemegang saham">
         <RelatedPanel view={view} />
       </Section>
 
-      <Section title="Matriks analisa" hint="Rasio per interval, status dinilai dari interval terakhir">
+      <Section id="matriks" title="Matriks analisa" hint="Rasio per interval, status dinilai dari interval terakhir">
         <Matrix view={view} />
       </Section>
     </>

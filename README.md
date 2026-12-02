@@ -55,6 +55,10 @@ peringatan dini, KPI, grafik dan tabel per interval, komposisi pendapatan dan be
 neraca, arus kas, transaksi terbesar, pajak, pihak berelasi, dan matriks analisa. Di Ringkasan, filter yang sama menggerakkan
 total gabungan, perbandingan entitas, posisi IC, dan peringatan per entitas.
 
+**Navigasi antar bagian**: deretan chip di bawah filter dan tombol melayang **Bagian** (kanan bawah) yang tetap ada saat scroll.
+Klik untuk loncat ke bagian itu (judulnya berhenti tepat di bawah bar filter), bagian yang sedang dibaca disorot, dan ada
+pintasan **Ke atas**. Tutup panel dengan Escape atau klik di luar.
+
 Cara kerjanya: server mengirim buku besar ringkas dari TB dan Entry Jurnal (`lib/ledger.ts`), lalu browser menghitung ulang
 semuanya untuk rentang yang dipilih (`lib/engine.ts`). Penyesuaian di luar jurnal (mis. penyusutan dari tab Fixed Asset) dimasukkan
 sebagai penyesuaian akhir bulan, jadi untuk rentang penuh dengan interval bulanan angkanya cocok dengan TB. Saldo (kas, piutang, aset)
