@@ -1,13 +1,15 @@
-import type { CompanyModel } from "@/lib/parse";
+"use client";
+
+import type { View } from "@/lib/engine";
 import { buildIndicators, fmtValue, type Tone } from "@/lib/analysis";
 
 const LABEL: Record<Tone, string> = { ok: "Sehat", warn: "Waspada", bad: "Perlu perhatian", none: "–" };
 const BADGE: Record<Tone, string> = { ok: "ok", warn: "warn", bad: "bad", none: "" };
 
-export function Matrix({ m }: { m: CompanyModel }) {
-  const inds = buildIndicators(m);
-  if (!inds.length) return null;
-  const cols = m.activeMonths.map((i) => m.months[i]);
+export function Matrix({ view }: { view: View }) {
+  const inds = buildIndicators(view);
+  if (!inds.length) return <div className="card muted">Tidak ada data pada rentang ini.</div>;
+  const cols = view.buckets.map((b) => b.label);
   const groups = [...new Set(inds.map((x) => x.group))];
   return (
     <div className="card scroll">
@@ -15,8 +17,8 @@ export function Matrix({ m }: { m: CompanyModel }) {
         <thead>
           <tr>
             <th>Indikator</th>
-            {cols.map((c) => (
-              <th key={c}>{c}</th>
+            {cols.map((c, i) => (
+              <th key={i}>{c}</th>
             ))}
             <th>Status {cols[cols.length - 1]}</th>
           </tr>

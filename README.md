@@ -39,29 +39,36 @@ Setelah mengubah env, **Redeploy** supaya terbaca.
 
 > Production tanpa `DASHBOARD_PASSWORD` sengaja ditolak (503) supaya data keuangan tidak kebuka publik.
 
-## Analisis tambahan (halaman tiap entitas)
+## Filter tanggal dan interval (berlaku untuk seluruh halaman)
 
-- **Analisis per rentang tanggal**: pilih tanggal dari/sampai dan interval harian, mingguan, bulanan, atau kuartal.
-  Dihitung dari baris Entry Jurnal yang terposting: pendapatan, beban, laba, kas masuk/keluar, tagihan baru dan
-  pelunasan piutang, tagihan baru dan pembayaran utang usaha, plus saldo kas/piutang/utang di akhir tiap interval.
-  Ringkasan menampilkan versi gabungan semua entitas.
-- **Matriks analisa**: rasio likuiditas, solvabilitas, profitabilitas, serta umur piutang (DSO) dan umur utang (DPO)
-  per bulan, dengan status Sehat/Waspada/Perlu perhatian untuk bulan terakhir. Ambang batasnya ada di `lib/analysis.ts`.
-- **Indikator CFO** (di Matriks analisa dan tab "Indikator CFO" pada rentang tanggal): runway dan burn kas,
-  siklus konversi kas (CCC), konversi kas dari arus kas operasi, EBITDA, cakupan bunga, beban gaji, titik impas.
+Di bagian atas halaman Ringkasan dan tiap entitas ada filter **Dari, Sampai, dan Interval** (harian, mingguan, bulanan, kuartal),
+plus tombol cepat (7 hari, 30 hari, bulan terakhir, kuartal terakhir, semua). **Semua bagian di bawahnya mengikuti filter ini**:
+peringatan dini, KPI, grafik dan tabel per interval, komposisi pendapatan dan beban, struktur biaya, konsentrasi, laba rugi,
+neraca, arus kas, transaksi terbesar, pajak, pihak berelasi, dan matriks analisa. Di Ringkasan, filter yang sama menggerakkan
+total gabungan, perbandingan entitas, posisi IC, dan peringatan per entitas.
+
+Cara kerjanya: server mengirim buku besar ringkas dari TB dan Entry Jurnal (`lib/ledger.ts`), lalu browser menghitung ulang
+semuanya untuk rentang yang dipilih (`lib/engine.ts`). Penyesuaian di luar jurnal (mis. penyusutan dari tab Fixed Asset) dimasukkan
+sebagai penyesuaian akhir bulan, jadi untuk rentang penuh dengan interval bulanan angkanya cocok dengan TB. Saldo (kas, piutang, aset)
+adalah posisi di tanggal akhir, sedangkan arus (pendapatan, beban, kas masuk) dijumlahkan di dalam rentang.
+Uji kecocokan: `npm run test:engine` (data sintetis, membandingkan mesin rentang dengan laporan bulanan TB).
+
+## Analisis yang tersedia
+
+- **Matriks analisa**: rasio likuiditas, solvabilitas, profitabilitas, umur piutang (DSO) dan utang (DPO), plus indikator CFO
+  (runway dan burn kas, siklus konversi kas, konversi kas dari arus kas operasi, EBITDA, cakupan bunga, beban gaji, titik impas),
+  per interval, dengan status Sehat/Waspada/Perlu perhatian untuk interval terakhir. Ambang batasnya ada di `lib/analysis.ts`.
 - **Pajak**: saldo PPN dan PPh (dibayar dimuka dan utang), jatuh tempo masa pajak, dan monitor omzet terhadap batas Rp 4,8 M.
 - **Pihak berelasi dan antar perusahaan (IC)**: saldo piutang dan utang, pendapatan dan beban IC; di Ringkasan ada posisi IC seluruh grup.
   Akun dikenali dari kolom "Pos Laporan Keuangan" (mis. "Utang pajak", "Pajak dibayar dimuka", "...pihak berelasi", "Beban keuangan")
-  dan dari nama akun (penyusutan, amortisasi, antar perusahaan/IC).
-- **Peringatan dini** (di atas halaman entitas, dan ringkasannya di Ringkasan): kas atau ekuitas negatif, runway pendek,
-  rasio lancar di bawah 1, kontrol data gagal, saldo awal TB nol, akun bersaldo tidak wajar, bulan tanpa transaksi,
-  pendapatan anjlok, rugi berturut-turut, umur piutang panjang, omzet mendekati batas Rp 4,8 M, jurnal ganda atau
-  tanpa keterangan atau bertanggal masa depan, dan konsentrasi pendapatan. Ambang batas ada di `lib/alerts.ts`.
-- **Struktur biaya dan konsentrasi**: porsi tiap pos biaya terhadap pendapatan dan total biaya, serta 5 pelanggan atau pemasok
-  terbesar. Pelanggan dikenali dari nama di awal keterangan jurnal berformat "(PT Contoh) ...".
+  dan dari nama akun (penyusutan, amortisasi, antar perusahaan/IC); aturannya ada di `lib/classify.ts`.
+- **Peringatan dini**: kas atau ekuitas negatif, runway pendek, rasio lancar di bawah 1, kontrol data gagal, saldo awal TB nol,
+  akun bersaldo tidak wajar, bulan tanpa transaksi, pendapatan anjlok, rugi berturut-turut, umur piutang panjang, omzet mendekati
+  batas Rp 4,8 M, jurnal ganda atau tanpa keterangan atau bertanggal masa depan, dan konsentrasi pendapatan. Ambang batas ada di `lib/alerts.ts`.
+- **Struktur biaya dan konsentrasi**: porsi tiap pos biaya terhadap pendapatan dan total biaya, serta 5 pelanggan atau pemasok terbesar.
+  Pelanggan dikenali dari nama di awal keterangan jurnal berformat "(PT Contoh) ...".
 - Aging per invoice (30/60/90 hari) belum ada karena TB dan Entry Jurnal tidak memuat nomor invoice dan jatuh tempo.
-- Penyesuaian yang tidak lewat Entry Jurnal (mis. penyusutan dari tab Fixed Asset) hanya ada di laporan bulanan,
-  jadi total rentang penuh bisa sedikit beda. Selisihnya ditampilkan di catatan bawah tabel.
+- Bagian "Pengecekan data" (kontrol TB) berlaku untuk seluruh periode dan tidak ikut filter.
 
 ## Tombol "Buka spreadsheet"
 
