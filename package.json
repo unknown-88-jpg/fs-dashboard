@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test:parse": "tsx scripts/test-parse.ts"
+    "test:parse": "tsx scripts/test-parse.ts",
+    "test:engine": "tsx scripts/test-engine.ts"
   },
   "dependencies": {
     "next": "15.5.28",

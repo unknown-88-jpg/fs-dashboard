@@ -2,6 +2,8 @@
 // Dibuat toleran: baris dicari berdasarkan LABEL (bukan nomor baris) dan kolom
 // berdasarkan HEADER bulan, jadi aman kalau ada baris yang disisipkan.
 
+import type { Ledger } from "./ledger";
+
 export type Cell = string | number | boolean | null | undefined;
 
 export const MONTH_LABELS = ["Sep-26", "Okt-26", "Nov-26", "Des-26"] as const;
@@ -128,24 +130,6 @@ export interface JournalTx {
   credit: string;
   amount: number;
 }
-export interface Concentration {
-  total: number; // jumlah semua sisi positif
-  count: number; // jumlah keterangan berbeda
-  top: JournalParty[]; // 5 terbesar
-}
-export interface JournalDupe {
-  desc: string;
-  date: string; // dd-mm-yyyy
-  amount: number;
-  count: number;
-}
-/** Temuan kualitas data dari TB (saldo akun yang menyimpang, saldo awal kosong, bulan tanpa jurnal). */
-export interface QualityData {
-  abnormal: { name: string; bal: number; expect: "debit" | "kredit" }[];
-  openingZero: boolean;
-  emptyMonths: string[];
-}
-
 export interface JournalSummary {
   count: number;
   perMonth: number[]; // jumlah baris jurnal per bulan
@@ -153,11 +137,6 @@ export interface JournalSummary {
   topCostParties: JournalParty[]; // keterangan dengan beban pokok/usaha terbesar
   largest: JournalTx[]; // transaksi terbesar
   unposted: number; // baris dengan akun tidak ada di COA / akun header
-  revConc?: Concentration; // konsentrasi pendapatan per keterangan jurnal
-  costConc?: Concentration;
-  noDesc?: number; // baris tanpa keterangan
-  dupes?: JournalDupe[]; // baris yang tampak ganda (tanggal, nominal, keterangan, akun sama; nominal ≥ Rp 1 jt)
-  futureDated?: number; // baris bertanggal setelah hari ini
 }
 export interface SubledgerStatus {
   status: string | null;
@@ -172,53 +151,6 @@ export interface BalanceSnapshot {
   totalAssets: number;
   liabilities: number;
   equity: number;
-  // hanya terisi untuk sumber TB
-  payables?: number; // utang usaha
-  currentLiabilities?: number; // liabilitas jangka pendek (akun 21xxxx)
-  inventory?: number;
-  debt?: number; // pinjaman berbunga (jangka pendek + panjang)
-}
-
-/** Ringkasan transaksi per hari dari Entry Jurnal (hanya baris yang terposting ke TB). */
-export interface DailyRow {
-  d: string; // YYYY-MM-DD
-  rev: number; // pendapatan neto
-  cogs: number; // beban pokok
-  opex: number; // beban usaha
-  other: number; // pendapatan (beban) lain-lain + pajak, positif = untung
-  cashIn: number;
-  cashOut: number;
-  arNew: number; // tagihan baru ke pelanggan (debit piutang usaha)
-  arPaid: number; // pelunasan piutang (kredit piutang usaha)
-  apNew: number; // tagihan baru dari pemasok (kredit utang usaha)
-  apPaid: number; // pembayaran utang (debit utang usaha)
-  n: number; // jumlah baris jurnal
-  dep: number; // penyusutan + amortisasi yang lewat jurnal (beban, positif)
-  int: number; // beban keuangan
-  pay: number; // beban gaji dan tenaga kerja
-  taxIn: number; // perubahan pajak dibayar dimuka (PPN masukan, PPh dibayar dimuka)
-  taxPay: number; // perubahan utang pajak (positif = bertambah)
-  rpRec: number; // perubahan piutang pihak berelasi
-  rpPay: number; // perubahan utang pihak berelasi
-  icRev: number; // pendapatan antar perusahaan
-  icCost: number; // beban antar perusahaan
-}
-
-/** Data tambahan untuk analisa CFO (pajak, pihak berelasi, beban yang dipisah). Hanya sumber TB. */
-export interface CfoData {
-  dep: number[]; // per bulan, beban (positif)
-  interest: number[];
-  payroll: number[];
-  taxPrepaid: number[]; // saldo pajak dibayar dimuka akhir bulan
-  taxPayable: number[]; // saldo utang pajak akhir bulan
-  taxRows: { name: string; kind: "dimuka" | "utang"; cur: number; prev: number | null }[];
-  relRec: number[]; // saldo piutang pihak berelasi
-  relPay: number[]; // saldo utang pihak berelasi
-  icRec: number[]; // bagian antar perusahaan (IC) saja
-  icPay: number[];
-  icRev: number[]; // pendapatan antar perusahaan per bulan
-  icCost: number[]; // beban antar perusahaan per bulan
-  relRows: { name: string; side: "piutang" | "utang"; cur: number; prev: number | null }[];
 }
 
 export interface CompanyModel {
@@ -244,12 +176,7 @@ export interface CompanyModel {
   opexLines: Line[];
   cogsLines?: Line[];
   journal?: JournalSummary;
-  daily?: DailyRow[]; // urut tanggal, hanya hari yang punya transaksi
-  openBal?: { cash: number; ar: number; ap: number; taxIn: number; taxPay: number; rpRec: number; rpPay: number };
-  cfo?: CfoData;
-  quality?: QualityData; // saldo awal periode TB
-  // selisih TB vs Entry Jurnal (mis. penyusutan dari tab Fixed Asset yang tidak lewat jurnal)
-  gap?: { net: number; cash: number };
+  ledger?: Ledger; // saldo awal periode TB
   bs: { current: BalanceSnapshot; previous: BalanceSnapshot | null; perMonth: BalanceSnapshot[] };
   cf: {
     operating: Line;

@@ -12,13 +12,12 @@ import {
   type Control,
   type JournalSummary,
   type JournalTx,
-  type CfoData,
-  type Concentration,
-  type JournalDupe,
-  type QualityData,
-  type DailyRow,
   type Line,
 } from "./parse";
+import { F_FUTURE, F_NODESC, type LAdj, type Ledger, type LLine } from "./ledger";
+import {
+  isCash, isFinancingLabel, isInvestingLabel, isReturn, lead, norm,
+} from "./classify";
 
 const MON: Record<string, number> = {
   jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7,
@@ -71,7 +70,6 @@ export function parseDate(c: Cell): YMD | null {
 
 const ymKey = (d: YMD) => d.y * 12 + (d.m - 1);
 const monthLabel = (d: YMD) => `${MON_ID[d.m - 1]}-${String(d.y).slice(-2)}`;
-const norm = (s: unknown) => String(s ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 const fmtDate = (d: YMD) =>
   `${String(d.d).padStart(2, "0")}-${String(d.m).padStart(2, "0")}-${d.y}`;
 
@@ -89,12 +87,6 @@ const zeros = (n: number) => new Array<number>(n).fill(0);
 const sumArr = (a: number[]) => a.reduce((x, y) => x + y, 0);
 const line = (label: string, m: number[]): Line => ({ label, m: m.map((v) => v + 0), ytd: sumArr(m) + 0 });
 
-function isInvesting(l: string) {
-  return /^(perolehan aset|penempatan|piutang jangka panjang)/i.test(l);
-}
-function isFinancing(l: string) {
-  return /(pinjaman|liabilitas sewa|pemegang saham|setoran modal|dividen|ekuitas)/i.test(l);
-}
 
 export function buildModelFromTB(tbRows: Cell[][], ejRows: Cell[][]): CompanyModel {
   // ---------- 1. TB: header dan blok kolom ----------
@@ -175,7 +167,6 @@ export function buildModelFromTB(tbRows: Cell[][], ejRows: Cell[][]): CompanyMod
     });
   }
   const byNo = new Map(accts.map((a) => [a.no, a]));
-  const lead = (a: Acct) => String(a.no)[0];
   const L = accts.filter((a) => a.rep === "L");
   const N = accts.filter((a) => a.rep === "N");
 
@@ -194,7 +185,6 @@ export function buildModelFromTB(tbRows: Cell[][], ejRows: Cell[][]): CompanyMod
   };
   const nz = (l: Line) => Math.abs(l.ytd) > 0.5 || l.m.some((v) => Math.abs(v) > 0.5);
 
-  const isReturn = (a: Acct) => /^retur/i.test(a.pos);
   const rev = L.filter((a) => lead(a) === "4");
   const revGrossAcc = rev.filter((a) => !isReturn(a));
   const retAcc = rev.filter(isReturn);
@@ -219,21 +209,6 @@ export function buildModelFromTB(tbRows: Cell[][], ejRows: Cell[][]): CompanyMod
   const cogsLines = group(cogsAcc, 1).filter(nz).sort((a, b) => b.ytd - a.ytd);
   const opexLines = group(opexAcc, 1).filter(nz).sort((a, b) => b.ytd - a.ytd);
 
-  // ---------- klasifikasi akun untuk analisa CFO ----------
-  const leadN = (a: Acct | undefined) => (a ? String(a.no)[0] : "");
-  const txt = (a: Acct) => norm(a.pos + " " + a.name);
-  const isDep = (a?: Acct) => !!a && a.rep === "L" && /penyusutan|amortisasi/.test(txt(a));
-  const isInt = (a?: Acct) => !!a && a.rep === "L" && norm(a.pos) === "beban keuangan";
-  const isPay = (a?: Acct) =>
-    !!a && a.rep === "L" && ["5", "6"].includes(leadN(a)) && /beban karyawan|tenaga kerja langsung/.test(norm(a.pos));
-  const isTaxPre = (a?: Acct) => !!a && a.rep === "N" && leadN(a) === "1" && norm(a.pos) === "pajak dibayar dimuka";
-  const isTaxPayA = (a?: Acct) => !!a && a.rep === "N" && leadN(a) === "2" && norm(a.pos) === "utang pajak";
-  const isRelRec = (a?: Acct) => !!a && a.rep === "N" && leadN(a) === "1" && /pihak berelasi/.test(norm(a.pos));
-  const isRelPay = (a?: Acct) => !!a && a.rep === "N" && leadN(a) === "2" && /pihak berelasi/.test(norm(a.pos));
-  const isIcName = (a: Acct) => /antar perusahaan|\(ic\)/.test(norm(a.name));
-  const isIcRev = (a?: Acct) => !!a && a.rep === "L" && leadN(a) === "4" && isIcName(a);
-  const isIcCost = (a?: Acct) => !!a && a.rep === "L" && ["5", "6"].includes(leadN(a)) && isIcName(a);
-
   // ---------- 4. Entry Jurnal ----------
   const ejHi = ejRows.findIndex((r, i) => i < 8 && r.some((c) => norm(c) === "tanggal"));
   const ej = ejHi >= 0 ? ejRows[ejHi] : [];
@@ -248,27 +223,36 @@ export function buildModelFromTB(tbRows: Cell[][], ejRows: Cell[][]): CompanyMod
     throw new Error("Tab Entry Jurnal: header (Tanggal, Nominal, COA 1, COA 2) tidak ditemukan. Cek link CSV mengarah ke tab Entry Jurnal.");
   }
 
-  const posIs = (a: Acct | undefined, re: RegExp) => !!a && re.test(norm(a.pos));
-  const isCashA = (a: Acct | undefined) => posIs(a, /^kas dan setara kas$/);
-  const isArA = (a: Acct | undefined) => posIs(a, /^piutang usaha/);
-  const isApA = (a: Acct | undefined) => posIs(a, /^utang usaha/);
-  const dayMap = new Map<string, DailyRow>();
+  const isCashA = isCash;
   const ymd2 = (d: YMD) => `${d.y}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}`;
   const perMonthCount = zeros(n);
   const revParty = new Map<string, number>();
   const costParty = new Map<string, number>();
   const txs: JournalTx[] = [];
   let count = 0;
+  const nameOf = (no: number | null) => (no !== null ? byNo.get(no)?.name ?? String(no) : "");
   let unposted = 0;
-  let noDesc = 0;
-  let futureDated = 0;
-  const dupMap = new Map<string, JournalDupe>();
-  // konsentrasi dikelompokkan per nama di awal keterangan "(PT Contoh) ...", kalau tidak ada pakai keterangan penuh
-  const revGrp = new Map<string, number>();
-  const costGrp = new Map<string, number>();
+  const dupMap = new Map<string, { desc: string; amount: number; count: number }>();
   const now = new Date();
   const todayKey = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
-  const nameOf = (no: number | null) => (no !== null ? byNo.get(no)?.name ?? String(no) : "");
+  // buku besar ringkas untuk mesin rentang tanggal di browser
+  const acctIdx = new Map(accts.map((a, i) => [a.no, i]));
+  const lLines: LLine[] = [];
+  const parties: string[] = [];
+  const partyIdx = new Map<string, number>();
+  const descs: string[] = [];
+  const descIdx = new Map<string, number>();
+  const jmut = accts.map(() => zeros(n)); // mutasi dari jurnal per akun per bulan
+  const idxOf = (m: Map<string, number>, arr: string[], k: string) => {
+    let i = m.get(k);
+    if (i === undefined) {
+      i = arr.length;
+      arr.push(k);
+      m.set(k, i);
+    }
+    return i;
+  };
+  const dupInt = new Map<string, number>(); // kunci duplikat -> tanggal yyyymmdd
 
   for (let r = ejHi + 1; r < ejRows.length; r++) {
     const row = ejRows[r];
@@ -278,7 +262,6 @@ export function buildModelFromTB(tbRows: Cell[][], ejRows: Cell[][]): CompanyMod
     const creNo = toNum(row[eCre]);
     if (!d && (amt === null || amt === 0) && debNo === null && creNo === null) continue; // baris kosong
     if (amt === null || amt === 0) continue;
-    count++;
     const mi = d ? monthIdxByKey.get(ymKey(d)) : undefined;
     const okDeb = debNo !== null && byNo.has(debNo);
     const okCre = creNo !== null && byNo.has(creNo);
@@ -286,68 +269,37 @@ export function buildModelFromTB(tbRows: Cell[][], ejRows: Cell[][]): CompanyMod
       unposted++;
       continue;
     }
+    count++;
     perMonthCount[mi]++;
-    {
-      const key = ymd2(d);
-      const t =
-        dayMap.get(key) ??
-        { d: key, rev: 0, cogs: 0, opex: 0, other: 0, cashIn: 0, cashOut: 0, arNew: 0, arPaid: 0, apNew: 0, apPaid: 0, n: 0, dep: 0, int: 0, pay: 0, taxIn: 0, taxPay: 0, rpRec: 0, rpPay: 0, icRev: 0, icCost: 0 };
-      const da = byNo.get(debNo!);
-      const ca = byNo.get(creNo!);
-      const dl = String(debNo)[0];
-      const cl = String(creNo)[0];
-      t.n++;
-      if (cl === "4") t.rev += amt;
-      if (dl === "4") t.rev -= amt;
-      if (dl === "5") t.cogs += amt;
-      if (cl === "5") t.cogs -= amt;
-      if (dl === "6") t.opex += amt;
-      if (cl === "6") t.opex -= amt;
-      if (cl === "7") t.other += amt;
-      if (dl === "7") t.other -= amt;
-      if (dl === "8") t.other -= amt;
-      if (cl === "8") t.other += amt;
-      if (isCashA(da) && !isCashA(ca)) t.cashIn += amt;
-      if (isCashA(ca) && !isCashA(da)) t.cashOut += amt;
-      if (isArA(da)) t.arNew += amt;
-      if (isArA(ca)) t.arPaid += amt;
-      if (isApA(ca)) t.apNew += amt;
-      if (isApA(da)) t.apPaid += amt;
-      const dc = (f: (a?: Acct) => boolean) => (f(da) ? amt : 0) - (f(ca) ? amt : 0); // debit +, kredit -
-      const cd = (f: (a?: Acct) => boolean) => (f(ca) ? amt : 0) - (f(da) ? amt : 0); // kredit +, debit -
-      t.dep += dc(isDep);
-      t.int += dc(isInt);
-      t.pay += dc(isPay);
-      t.taxIn += dc(isTaxPre);
-      t.taxPay += cd(isTaxPayA);
-      t.rpRec += dc(isRelRec);
-      t.rpPay += cd(isRelPay);
-      t.icRev += cd(isIcRev);
-      t.icCost += dc(isIcCost);
-      dayMap.set(key, t);
-    }
     const rawDesc = String(row[eDesc] ?? "").replace(/\s+/g, " ").trim();
     const desc = rawDesc || "(tanpa keterangan)";
-    if (!rawDesc) noDesc++;
-    if (d.y * 10000 + d.m * 100 + d.d > todayKey) futureDated++;
     if (amt >= 1_000_000) {
       const k = `${ymd2(d)}|${amt}|${norm(rawDesc)}|${debNo}|${creNo}`;
       const cur = dupMap.get(k);
       if (cur) cur.count++;
-      else dupMap.set(k, { desc, date: fmtDate(d), amount: amt, count: 1 });
+      else {
+        dupMap.set(k, { desc, amount: amt, count: 1 });
+        dupInt.set(k, d.y * 10000 + d.m * 100 + d.d);
+      }
     }
+    const grp = rawDesc.match(/^\(([^)]{3,60})\)/)?.[1].trim() ?? desc;
     const dLead = String(debNo)[0];
     const cLead = String(creNo)[0];
-    const grp = rawDesc.match(/^\(([^)]{3,60})\)/)?.[1].trim() ?? desc;
-    const bump = (m: Map<string, number>, v: number) => m.set(grp, (m.get(grp) ?? 0) + v);
-    if (cLead === "4") bump(revGrp, amt);
-    if (dLead === "4") bump(revGrp, -amt);
-    if (dLead === "5" || dLead === "6") bump(costGrp, amt);
-    if (cLead === "5" || cLead === "6") bump(costGrp, -amt);
     if (cLead === "4") revParty.set(desc, (revParty.get(desc) ?? 0) + amt);
     if (dLead === "4") revParty.set(desc, (revParty.get(desc) ?? 0) - amt);
     if (dLead === "5" || dLead === "6") costParty.set(desc, (costParty.get(desc) ?? 0) + amt);
     if (cLead === "5" || cLead === "6") costParty.set(desc, (costParty.get(desc) ?? 0) - amt);
+    {
+      const di = acctIdx.get(debNo!)!;
+      const ci = acctIdx.get(creNo!)!;
+      jmut[di][mi!] += amt;
+      jmut[ci][mi!] -= amt;
+      const dInt = d.y * 10000 + d.m * 100 + d.d;
+      lLines.push([
+        dInt, di, ci, amt, idxOf(partyIdx, parties, grp), idxOf(descIdx, descs, desc),
+        (rawDesc ? 0 : F_NODESC) | (dInt > todayKey ? F_FUTURE : 0),
+      ]);
+    }
     txs.push({
       date: fmtDate(d),
       desc,
@@ -363,20 +315,7 @@ export function buildModelFromTB(tbRows: Cell[][], ejRows: Cell[][]): CompanyMod
       .sort((a, b) => b[1] - a[1])
       .slice(0, 8)
       .map(([name, value]) => ({ name, value }));
-  const conc = (m: Map<string, number>): Concentration => {
-    const pos = [...m.entries()].filter(([, v]) => v > 0.5).sort((a, b) => b[1] - a[1]);
-    return {
-      total: pos.reduce((s, [, v]) => s + v, 0),
-      count: pos.length,
-      top: pos.slice(0, 5).map(([name, value]) => ({ name, value })),
-    };
-  };
   const journal: JournalSummary = {
-    revConc: conc(revGrp),
-    costConc: conc(costGrp),
-    noDesc,
-    futureDated,
-    dupes: [...dupMap.values()].filter((x) => x.count > 1).sort((a, b) => b.amount * b.count - a.amount * a.count).slice(0, 10),
     count,
     perMonth: perMonthCount,
     topRevenueParties: top(revParty),
@@ -391,7 +330,6 @@ export function buildModelFromTB(tbRows: Cell[][], ejRows: Cell[][]): CompanyMod
   netProfit.reduce((acc, v, i) => ((profitCum[i] = acc + v), acc + v), -lrOpen);
 
   const bal = (a: Acct, i: number) => a.open + a.mut.slice(0, i + 1).reduce((s, v) => s + v, 0);
-  const isCash = (a: Acct) => norm(a.pos) === "kas dan setara kas";
   const snap = (i: number): BalanceSnapshot => {
     const assets = N.filter((a) => lead(a) === "1");
     const sumB = (l: Acct[]) => l.reduce((s, a) => s + bal(a, i), 0);
@@ -404,10 +342,6 @@ export function buildModelFromTB(tbRows: Cell[][], ejRows: Cell[][]): CompanyMod
       nonCurrentAssets: sumB(nonCurrent),
       totalAssets: sumB(assets),
       liabilities: -sumB(N.filter((a) => lead(a) === "2")),
-      payables: -sumB(N.filter((a) => isApA(a))),
-      currentLiabilities: -sumB(N.filter((a) => String(a.no).startsWith("21"))),
-      inventory: sumB(assets.filter((a) => norm(a.pos) === "persediaan")),
-      debt: -sumB(N.filter((a) => lead(a) === "2" && /pinjaman/.test(norm(a.pos)))),
       equity: -sumB(N.filter((a) => lead(a) === "3")) + profitCum[i],
     };
   };
@@ -422,61 +356,6 @@ export function buildModelFromTB(tbRows: Cell[][], ejRows: Cell[][]): CompanyMod
   const curBs = perMonthBs[reportIdx >= 0 ? reportIdx : 0];
   const prevBs = reportIdx > 0 ? perMonthBs[reportIdx - 1] : null;
 
-  // ---------- 5b. Data analisa CFO ----------
-  const mutSum = (f: (a?: Acct) => boolean) => zeros(n).map((_, i) => accts.filter(f).reduce((s, a) => s + a.mut[i], 0));
-  const balSum = (f: (a?: Acct) => boolean, sign: 1 | -1) =>
-    zeros(n).map((_, i) => sign * accts.filter(f).reduce((s, a) => s + bal(a, i), 0));
-  const lastI = reportIdx >= 0 ? reportIdx : n - 1;
-  const rowsOf = <K extends string>(f: (a?: Acct) => boolean, sign: 1 | -1, kind: K) =>
-    accts
-      .filter(f)
-      .map((a) => ({ a, cur: sign * bal(a, lastI), prev: lastI > 0 ? sign * bal(a, lastI - 1) : null }))
-      .filter((x) => Math.abs(x.cur) > 0.5 || Math.abs(x.prev ?? 0) > 0.5)
-      .map((x) => ({ name: x.a.name, kind, cur: x.cur, prev: x.prev }));
-  const cfo: CfoData = {
-    dep: mutSum(isDep),
-    interest: mutSum(isInt),
-    payroll: mutSum(isPay),
-    taxPrepaid: balSum(isTaxPre, 1),
-    taxPayable: balSum(isTaxPayA, -1),
-    taxRows: [...rowsOf(isTaxPre, 1, "dimuka" as const), ...rowsOf(isTaxPayA, -1, "utang" as const)],
-    relRec: balSum(isRelRec, 1),
-    relPay: balSum(isRelPay, -1),
-    icRec: balSum((a) => isRelRec(a) && isIcName(a!), 1),
-    icPay: balSum((a) => isRelPay(a) && isIcName(a!), -1),
-    icRev: mutSum(isIcRev).map((v) => -v),
-    icCost: mutSum(isIcCost),
-    relRows: [...rowsOf(isRelRec, 1, "piutang" as const), ...rowsOf(isRelPay, -1, "utang" as const)].map((r) => ({
-      name: r.name,
-      side: r.kind,
-      cur: r.cur,
-      prev: r.prev,
-    })),
-  };
-
-  // ---------- 5c. Kualitas data ----------
-  const isContra = (a: Acct) => /^akum|akumulasi|cadangan kerugian|penyisihan/.test(norm(a.name));
-  const qi = reportIdx >= 0 ? reportIdx : n - 1;
-  const abnormal: QualityData["abnormal"] = [];
-  for (const a of N) {
-    const b = bal(a, qi);
-    if (Math.abs(b) < 1000) continue;
-    if (lead(a) === "1" && !isContra(a) && b < 0) abnormal.push({ name: a.name, bal: b, expect: "debit" });
-    if (lead(a) === "2" && b > 0) abnormal.push({ name: a.name, bal: -b, expect: "kredit" });
-  }
-  abnormal.sort((x, y) => Math.abs(y.bal) - Math.abs(x.bal));
-  const firstAct = activeMonths[0];
-  const lastAct = activeMonths[activeMonths.length - 1];
-  const emptyMonths =
-    activeMonths.length > 1
-      ? months.filter((_, i) => i > firstAct && i < lastAct && !activeMonths.includes(i))
-      : [];
-  const quality: QualityData = {
-    abnormal: abnormal.slice(0, 12),
-    openingZero: N.length > 0 && N.every((a) => Math.abs(a.open) < 0.5) && activeMonths.length > 0,
-    emptyMonths,
-  };
-
   // ---------- 6. Arus kas (tidak langsung) ----------
   const opF = [...netProfit];
   const invF = zeros(n);
@@ -484,7 +363,7 @@ export function buildModelFromTB(tbRows: Cell[][], ejRows: Cell[][]): CompanyMod
   for (const a of N) {
     if (isCash(a)) continue;
     const label = a.cfPos || "Lainnya";
-    const tgt = isInvesting(label) ? invF : isFinancing(label) ? finF : opF;
+    const tgt = isInvestingLabel(label) ? invF : isFinancingLabel(label) ? finF : opF;
     a.mut.forEach((v, i) => (tgt[i] -= v));
   }
   const netChange = opF.map((v, i) => v + invF[i] + finF[i]);
@@ -507,6 +386,34 @@ export function buildModelFromTB(tbRows: Cell[][], ejRows: Cell[][]): CompanyMod
       note: `${unposted} baris tidak terposting (akun tidak valid atau tanggal di luar periode)`,
     },
   ];
+
+  // ---------- buku besar untuk mesin rentang tanggal ----------
+  const lastDay = (x: YMD) => new Date(x.y, x.m, 0).getDate();
+  const monthEndInt = (i: number) => monthCols[i].ymd.y * 10000 + monthCols[i].ymd.m * 100 + lastDay(monthCols[i].ymd);
+  const lAdj: LAdj[] = [];
+  accts.forEach((a, ai) => {
+    for (let i = 0; i < n; i++) {
+      const diff = a.mut[i] - jmut[ai][i];
+      if (Math.abs(diff) > 0.5) lAdj.push([monthEndInt(i), ai, diff]);
+    }
+  });
+  lAdj.sort((x, y) => x[0] - y[0]);
+  lLines.sort((x, y) => x[0] - y[0]);
+  const ledger: Ledger = {
+    accts: accts.map((a) => ({ no: a.no, name: a.name, pos: a.pos, cf: a.cfPos, rep: a.rep, open: a.open })),
+    lines: lLines,
+    adj: lAdj,
+    parties,
+    descs,
+    dupes: [...dupMap.entries()]
+      .filter(([, v]) => v.count > 1)
+      .sort((a, b) => b[1].amount * b[1].count - a[1].amount * a[1].count)
+      .slice(0, 50)
+      .map(([k, v]) => ({ desc: v.desc, d: dupInt.get(k)!, amount: v.amount, count: v.count })),
+    start: monthCols[0].ymd.y * 10000 + monthCols[0].ymd.m * 100 + 1,
+    end: monthEndInt(n - 1),
+    openingZero: N.length > 0 && N.every((a) => Math.abs(a.open) < 0.5) && activeMonths.length > 0,
+  };
 
   return {
     fetchedAt: new Date().toISOString(),
@@ -531,24 +438,7 @@ export function buildModelFromTB(tbRows: Cell[][], ejRows: Cell[][]): CompanyMod
     opexLines,
     cogsLines,
     journal,
-    daily: [...dayMap.values()].sort((a, b) => (a.d < b.d ? -1 : 1)),
-    gap: {
-      net: sumArr(netProfit) - [...dayMap.values()].reduce((s, r) => s + r.rev - r.cogs - r.opex + r.other, 0),
-      cash:
-        perMonthBs[n - 1].cash -
-        (cashBegin + [...dayMap.values()].reduce((s, r) => s + r.cashIn - r.cashOut, 0)),
-    },
-    cfo,
-    quality,
-    openBal: {
-      taxIn: N.filter(isTaxPre).reduce((s, a) => s + a.open, 0),
-      taxPay: -N.filter(isTaxPayA).reduce((s, a) => s + a.open, 0),
-      rpRec: N.filter(isRelRec).reduce((s, a) => s + a.open, 0),
-      rpPay: -N.filter(isRelPay).reduce((s, a) => s + a.open, 0),
-      cash: cashBegin,
-      ar: N.filter(isArA).reduce((s, a) => s + a.open, 0),
-      ap: -N.filter(isApA).reduce((s, a) => s + a.open, 0),
-    },
+    ledger,
     bs: { current: curBs, previous: prevBs, perMonth: perMonthBs },
     cf: {
       operating: line("Operasi", opF),
